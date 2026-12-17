@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>アルキメットジャンケン | AI概念バトルジャンケン</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Orbitron:wght@600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-badge">AI JUDGE BATTLE</span>
+        <h1 class="brand-title">アルキメットジャンケン</h1>
+      </div>
+      <div class="header-controls">
+        <button id="soundToggleBtn" class="icon-btn" type="button" title="効果音 ON/OFF" aria-label="効果音切り替え">
+          <span id="soundIcon">🔊</span>
+          <span class="btn-label">効果音</span>
+        </button>
+        <button id="historyBtn" class="icon-btn" type="button" title="バトル履歴" aria-label="バトル履歴を開く">
+          <span>📜</span>
+          <span class="btn-label">履歴</span>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="AI審判設定" aria-label="AI審判設定を開く">
+          <span>⚙️</span>
+          <span id="judgeModeBadge" class="mode-pill">ローカルAI</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Mode Switcher -->
+    <section class="mode-switcher" aria-label="対戦モード切り替え">
+      <button type="button" id="soloModeBtn" class="mode-tab active">🤖 AI対戦（1人用）</button>
+      <button type="button" id="onlineModeBtn" class="mode-tab">🌐 友達とオンライン対戦</button>
+    </section>
+
+    <!-- Online Lobby Panel -->
+    <section id="onlineLobbyPanel" class="online-panel hidden" aria-label="オンライン対戦ロビー">
+      <div class="online-header">
+        <div>
+          <h2>🌐 友達とオンライン対戦</h2>
+          <p class="online-sub">ルームIDや招待リンクを友達に送るだけで、ブラウザ同士で直接対戦できます。</p>
+        </div>
+        <span id="connectionStatus" class="conn-badge offline">未接続</span>
+      </div>
+
+      <div id="lobbySetup" class="lobby-grid">
+        <div class="lobby-box">
+          <label for="playerNameInput" class="field-label">あなたのニックネーム</label>
+          <input type="text" id="playerNameInput" class="text-input" maxlength="16" placeholder="例：アルキメット太郎" value="プレイヤー" />
+        </div>
+
+        <div class="lobby-actions-grid">
+          <!-- Host Box -->
+          <div class="lobby-card">
+            <h3>🏠 部屋を作る（ホスト）</h3>
+            <p>ルームIDを発行して友達を待ちます。</p>
+            <button type="button" id="createRoomBtn" class="primary-btn full-btn">部屋を作成する</button>
+            <div id="hostRoomInfo" class="room-info hidden">
+              <div class="room-id-row">
+                <span>ルームID:</span>
+                <strong id="displayRoomId" class="room-id-code">---</strong>
+                <button type="button" id="copyRoomIdBtn" class="mini-btn">コピー</button>
+              </div>
+              <button type="button" id="copyInviteUrlBtn" class="ghost-btn full-btn">🔗 招待URLをコピー</button>
+              <p class="waiting-note">友達の参加を待っています...</p>
+            </div>
+          </div>
+
+          <!-- Join Box -->
+          <div class="lobby-card">
+            <h3>🚪 部屋に参加する（ゲスト）</h3>
+            <p>友達から受け取ったルームIDを入力してください。</p>
+            <div class="join-row">
+              <input type="text" id="joinRoomInput" class="text-input" placeholder="例：AK-1234" />
+              <button type="button" id="joinRoomBtn" class="primary-btn">参加</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connected Bar -->
+      <div id="connectedBar" class="connected-bar hidden">
+        <div class="match-players">
+          <span class="player-pill you" id="onlineYouLabel">あなた</span>
+          <span class="vs-mini">VS</span>
+          <span class="player-pill opp" id="onlineOppLabel">対戦相手</span>
+        </div>
+        <div class="online-round-status">
+          <span id="onlineStatusText" class="status-text">手と文章を選んで「準備完了」を押してください</span>
+          <button type="button" id="leaveRoomBtn" class="danger-outline-btn small-btn">退出する</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scoreboard -->
+    <section class="scoreboard" aria-label="戦績">
+      <div class="score-card">
+        <span class="score-label">WIN</span>
+        <span id="winCount" class="score-value win">0</span>
+      </div>
+      <div class="score-card">
+        <span class="score-label">LOSE</span>
+        <span id="loseCount" class="score-value lose">0</span>
+      </div>
+      <div class="score-card">
+        <span class="score-label">DRAW</span>
+        <span id="drawCount" class="score-value draw">0</span>
+      </div>
+      <div class="score-card streak-card">
+        <span class="score-label">STREAK</span>
+        <span id="streakCount" class="score-value streak">0🔥</span>
+      </div>
+    </section>
+
+    <!-- Arena Stage -->
+    <section class="arena-panel">
+      <div class="arena-intro">
+        <p>手（グー・チョキ・パー）を選び、<strong>自由な文章</strong>を付け加えて最強の一撃を放て！<br />AI審判が「相性 × 文章の概念」から勝敗をジャッジします。</p>
+      </div>
+
+      <!-- Step 1: Hand Selection -->
+      <div class="step-block">
+        <div class="step-header">
+          <span class="step-num">STEP 1</span>
+          <h2>出す手を選択</h2>
+        </div>
+        <div class="hand-grid" role="radiogroup" aria-label="ジャンケンの手">
+          <button type="button" class="hand-card" data-hand="rock" aria-pressed="false">
+            <span class="hand-emoji">✊</span>
+            <span class="hand-name">グー</span>
+            <span class="hand-sub">剛・粉砕・衝撃</span>
+          </button>
+          <button type="button" class="hand-card" data-hand="scissors" aria-pressed="false">
+            <span class="hand-emoji">✌️</span>
+            <span class="hand-name">チョキ</span>
+            <span class="hand-sub">鋭・切断・貫通</span>
+          </button>
+          <button type="button" class="hand-card" data-hand="paper" aria-pressed="false">
+            <span class="hand-emoji">🖐️</span>
+            <span class="hand-name">パー</span>
+            <span class="hand-sub">包・解放・空間</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 2: Sentence / Flavor Input -->
+      <div class="step-block">
+        <div class="step-header">
+          <span class="step-num">STEP 2</span>
+          <h2>付け加える文章（設定・必殺技・概念）</h2>
+          <button type="button" id="randomPromptBtn" class="ghost-btn">🎲 ランダム生成</button>
+        </div>
+        <div class="input-wrapper">
+          <textarea
+            id="playerText"
+            rows="3"
+            maxlength="140"
+            placeholder="例：太陽のコアを圧縮した超高温の拳で、相手の概念ごと焼き尽くす！"
+          ></textarea>
+          <div class="input-meta">
+            <div class="quick-tags" aria-label="おすすめキーワード">
+              <button type="button" class="tag-chip" data-insert="絶対零度の">❄️ 絶対零度の</button>
+              <button type="button" class="tag-chip" data-insert="時空を切り裂く">⏳ 時空を切り裂く</button>
+              <button type="button" class="tag-chip" data-insert="ブラックホールを宿した">🕳️ ブラックホール</button>
+              <button type="button" class="tag-chip" data-insert="すべてを無効化する">🛡️ 無効化</button>
+              <button type="button" class="tag-chip" data-insert="愛と優しさで包み込む">💖 愛と優しさ</button>
+            </div>
+            <span id="charCount" class="char-count">0 / 140</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Battle Button -->
+      <div class="action-row">
+        <button type="button" id="battleBtn" class="battle-btn">
+          <span class="battle-btn-text">⚔️ ジャンケン・バトル開始！</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Battle Result Section -->
+    <section id="resultSection" class="result-panel hidden" aria-live="polite">
+      <div id="verdictBanner" class="verdict-banner">
+        <span id="verdictBadge" class="verdict-badge">RESULT</span>
+        <h2 id="verdictTitle" class="verdict-title">判定中...</h2>
+      </div>
+
+      <div class="versus-grid">
+        <!-- Player Side -->
+        <div id="playerSideCard" class="fighter-card player-card">
+          <div class="fighter-role">YOU (あなた)</div>
+          <div class="fighter-hand-row">
+            <span id="resPlayerEmoji" class="fighter-emoji">✊</span>
+            <span id="resPlayerHand" class="fighter-hand-name">グー</span>
+          </div>
+          <p id="resPlayerText" class="fighter-sentence"></p>
+          <div class="power-bar-wrap">
+            <span>概念パワー</span>
+            <div class="power-bar"><div id="resPlayerPowerBar" class="power-fill"></div></div>
+            <span id="resPlayerPowerVal" class="power-val">0</span>
+          </div>
+        </div>
+
+        <div class="vs-divider">VS</div>
+
+        <!-- AI Opponent Side -->
+        <div id="aiSideCard" class="fighter-card ai-card">
+          <div class="fighter-role">OPPONENT (AI対戦相手)</div>
+          <div class="fighter-hand-row">
+            <span id="resAiEmoji" class="fighter-emoji">✌️</span>
+            <span id="resAiHand" class="fighter-hand-name">チョキ</span>
+          </div>
+          <p id="resAiText" class="fighter-sentence"></p>
+          <div class="power-bar-wrap">
+            <span>概念パワー</span>
+            <div class="power-bar"><div id="resAiPowerBar" class="power-fill"></div></div>
+            <span id="resAiPowerVal" class="power-val">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Judge Commentary -->
+      <div class="judge-box">
+        <div class="judge-header">
+          <span class="judge-icon">⚖️</span>
+          <h3>AI審判のジャッジ</h3>
+          <span id="judgeSourceTag" class="judge-source">ローカルAI審判</span>
+        </div>
+        <p id="judgeReason" class="judge-reason"></p>
+        <div id="judgeHighlight" class="judge-highlight"></div>
+      </div>
+
+      <div class="result-actions">
+        <button type="button" id="nextRoundBtn" class="next-btn">🔄 次のバトルへ</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-backdrop" data-close="settingsModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settingsTitle">⚙️ AI審判設定</h2>
+        <button type="button" class="close-btn" data-close="settingsModal" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label class="radio-option">
+            <input type="radio" name="judgeMode" value="local" checked />
+            <div>
+              <strong>ローカルAI審判（無料・APIキー不要）</strong>
+              <p>ブラウザ内蔵の概念解析エンジンが、手と文章の意味・属性・熱量を読み取って即座に判定します。</p>
+            </div>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="judgeMode" value="gemini" />
+            <div>
+              <strong>Gemini API 審判（本格LLMジャッジ）</strong>
+              <p>Google Gemini APIを使い、より自由でウィットに富んだ判定とAI対戦相手の台詞を生成します。</p>
+            </div>
+          </label>
+        </div>
+
+        <div id="geminiConfigBox" class="gemini-config hidden">
+          <label for="apiKeyInput">Gemini API キー</label>
+          <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" />
+          <label for="modelSelect">使用モデル</label>
+          <select id="modelSelect">
+            <option value="gemini-2.5-flash">gemini-2.5-flash（推奨・高速）</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro（高精度）</option>
+          </select>
+          <p class="api-note">※APIキーはお使いのブラウザ（localStorage）にのみ保存され、外部サーバーには送信されません。</p>
+        </div>
+
+        <div class="setting-actions">
+          <button type="button" id="resetStatsBtn" class="danger-outline-btn">戦績をリセット</button>
+          <button type="button" id="saveSettingsBtn" class="primary-btn">保存する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modal-backdrop" data-close="historyModal"></div>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="historyTitle">📜 バトル履歴</h2>
+        <button type="button" class="close-btn" data-close="historyModal" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="historyList" class="history-list">
+          <p class="empty-msg">まだバトル履歴がありません。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay hidden" aria-hidden="true">
+    <div class="loader-box">
+      <div class="spinner"></div>
+      <p id="loadingText">ジャンケン…ポン！ AI審判が判定中...</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
