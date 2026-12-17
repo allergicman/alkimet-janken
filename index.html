@@ -126,7 +126,7 @@
     <!-- Arena Stage -->
     <section class="arena-panel">
       <div class="arena-intro">
-        <p>手（グー・チョキ・パー）を選び、<strong>自由な文章</strong>を付け加えて最強の一撃を放て！<br />AI審判が「相性 × 文章の概念」から勝敗をジャッジします。</p>
+        <p>手（グー・チョキ・パー）を選び、<strong>自由な文章</strong>を付け加えて最強の一撃を放て！<br />AI審判が両者の文章から<strong>勝敗までのバトルストーリー</strong>を紡ぎ出し、結果をジャッジします。</p>
       </div>
 
       <!-- Step 1: Hand Selection -->
@@ -228,6 +228,16 @@
             <span id="resAiPowerVal" class="power-val">0</span>
           </div>
         </div>
+      </div>
+
+      <!-- Battle Story Section -->
+      <div id="storyBox" class="story-box">
+        <div class="story-header">
+          <span class="story-icon">📖</span>
+          <h3>バトルストーリー</h3>
+          <span class="story-sub">勝敗までの物語</span>
+        </div>
+        <div id="storyTimeline" class="story-timeline"></div>
       </div>
 
       <!-- AI Judge Commentary -->

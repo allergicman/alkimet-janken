@@ -147,6 +147,8 @@
   const resAiPowerBar = document.getElementById("resAiPowerBar");
   const resAiPowerVal = document.getElementById("resAiPowerVal");
 
+  const storyBox = document.getElementById("storyBox");
+  const storyTimeline = document.getElementById("storyTimeline");
   const judgeSourceTag = document.getElementById("judgeSourceTag");
   const judgeReason = document.getElementById("judgeReason");
   const judgeHighlight = document.getElementById("judgeHighlight");
@@ -342,9 +344,17 @@
             </div>
             <div class="history-matchup">
               <strong>あなた:</strong> ${HANDS[item.playerHand].emoji} ${HANDS[item.playerHand].name}「${escapeHtml(item.playerText)}」<br/>
-              <strong>AI相手:</strong> ${HANDS[item.aiHand].emoji} ${HANDS[item.aiHand].name}「${escapeHtml(item.aiText)}」
+              <strong>相手:</strong> ${HANDS[item.aiHand].emoji} ${HANDS[item.aiHand].name}「${escapeHtml(item.aiText)}」
             </div>
             <div class="history-reason">${escapeHtml(item.reason)}</div>
+            ${Array.isArray(item.story) && item.story.length ? `
+              <details class="history-story">
+                <summary>📖 勝敗までのストーリーを見る</summary>
+                <div class="history-story-body">
+                  ${item.story.map((s) => `<div><strong>${escapeHtml(s.phase)}:</strong> ${escapeHtml(s.text)}</div>`).join("")}
+                </div>
+              </details>
+            ` : ""}
           </div>
         `;
       })
@@ -378,6 +388,96 @@
     const passionBonus = (text.match(/[！!？?🔥⚡✨★☆]/g) || []).length * 3;
     const randomFactor = Math.floor(Math.random() * 14);
     return Math.min(99, Math.max(25, 36 + lengthScore + Math.min(34, conceptBonus) + Math.min(10, passionBonus) + randomFactor));
+  }
+
+  const HAND_ACTION_FLAVOR = {
+    rock: ["剛の拳を固く握りしめ", "大地を揺るがす構えから拳を突き出し"],
+    scissors: ["鋭い二指を閃かせ", "空間を切り裂くように刃の構えをとり"],
+    paper: ["大きく掌を天にかざし", "すべてを飲み込むように大きく手を開き"],
+  };
+
+  const CONCEPT_SCENE_FLAVOR = {
+    cosmic: "星々と時空が歪み、次元そのものが震えるような気配が辺りを包む",
+    nullify: "あらゆる法則を無に還す静寂の波動が静かに、しかし確実に広がっていく",
+    heart: "温かな光と揺るぎない想いが戦場を満たし、見る者の心まで揺さぶる",
+    fire: "灼熱の業火が空気を焦がし、凄まじい熱量が周囲を圧倒する",
+    ice: "絶対零度の冷気が瞬く間に広がり、空気さえ凍りつくような緊張が走る",
+    speed: "目にも留まらぬ閃光が軌跡を描き、刹那の攻防が幕を開ける",
+    defense: "何ものも寄せ付けない揺るがぬオーラが立ち昇り、重厚な壁を築く",
+    none: "純粋な気迫と闘志が渦巻き、真っ向勝負の火花が散る",
+  };
+
+  function pickFlavor(list, seedText) {
+    let hash = 0;
+    for (let i = 0; i < seedText.length; i += 1) {
+      hash = (hash * 31 + seedText.charCodeAt(i)) % 997;
+    }
+    return list[hash % list.length];
+  }
+
+  function buildLocalBattleStory({
+    playerHand,
+    playerText,
+    aiHand,
+    aiText,
+    pConcepts,
+    aConcepts,
+    jankenState,
+    outcome,
+    pLabel,
+    aLabel,
+    conceptCounterMsg,
+  }) {
+    const pHandName = HANDS[playerHand].name;
+    const aHandName = HANDS[aiHand].name;
+    const pAction = pickFlavor(HAND_ACTION_FLAVOR[playerHand], playerText);
+    const aAction = pickFlavor(HAND_ACTION_FLAVOR[aiHand], aiText);
+
+    const pMainConcept = pConcepts[0]?.id || "none";
+    const aMainConcept = aConcepts[0]?.id || "none";
+    const pEffect = CONCEPT_SCENE_FLAVOR[pMainConcept];
+    const aEffect = CONCEPT_SCENE_FLAVOR[aMainConcept];
+
+    // 第1幕：開戦
+    const act1 = `決戦の火蓋が切られた！${pLabel}は${pHandName}を選び、${pAction}「${playerText}」を解き放つ。${pEffect}。対する${aLabel}も一歩も引かず、${aHandName}を繰り出し${aAction}「${aiText}」を発動し、戦場の緊張は一気に最高潮へ達した！`;
+
+    // 第2幕：激突
+    let act2 = "";
+    if (outcome === "win") {
+      if (jankenState === "disadvantage") {
+        act2 = `両者の力が正面から激突する！本来のジャンケン相性では${aLabel}の${aHandName}が優位に立ち、${aEffect}。しかし${pLabel}の「${playerText}」が放つ異常なまでの概念の奔流が、相性の壁を内側から食い破り始めた！${conceptCounterMsg ? `さらに${conceptCounterMsg}` : "押し返されるはずの一撃が、逆に相手の理を飲み込んでいく！"}`;
+      } else if (jankenState === "advantage") {
+        act2 = `両者の技が激しく交錯する！${pLabel}の${pHandName}はジャンケン相性でも${aHandName}を捉えており、そこへ「${playerText}」の圧倒的な威力が乗算されていく。${conceptCounterMsg || `${aLabel}も「${aiText}」で応戦するが、勢いの差がじわじわと戦局を傾けていく。`}`;
+      } else {
+        act2 = `同じ${pHandName}同士の真っ向勝負！${pEffect}中、${aLabel}の「${aiText}」も激しく抵抗を見せる。拮抗した力のぶつかり合いの中で、${conceptCounterMsg || `${pLabel}の「${playerText}」が放つ説得力と熱量がわずかに主導権を握り始めた！`}`;
+      }
+    } else if (outcome === "lose") {
+      if (jankenState === "advantage") {
+        act2 = `両者の力が激突！本来なら${pLabel}の${pHandName}が${aHandName}に対して有利なはずだった。だが${aLabel}の「${aiText}」が発動した瞬間、${aEffect}。${conceptCounterMsg || `常識を覆す概念の圧力が${pLabel}の有利を押し潰し、戦況は一気に逆転へと傾く！`}`;
+      } else if (jankenState === "disadvantage") {
+        act2 = `両者の技が真っ向から衝突する！${aLabel}の${aHandName}は相性で有利なうえ、「${aiText}」の力が戦場を支配し始めた。${conceptCounterMsg || `${pLabel}の「${playerText}」も意地を見せるが、相手の重厚な圧力に押され始める。`}`;
+      } else {
+        act2 = `同じ${pHandName}同士、一歩も譲らぬ激突！互いに技と概念をぶつけ合う一進一退の攻防が続いたが、${conceptCounterMsg || `${aLabel}の「${aiText}」が放つ鋭い気迫が、わずかに${pLabel}の守りを上回り始めた！`}`;
+      }
+    } else {
+      act2 = `両者の全力が戦場の中央で激突！${pLabel}の「${playerText}」と${aLabel}の「${aiText}」が互いに譲らず絡み合い、閃光と轟音が空間を埋め尽くす。${conceptCounterMsg || "片方が押し込めばもう片方が押し返す、まさに互角の死闘が繰り広げられた！"}`;
+    }
+
+    // 第3幕：決着
+    let act3 = "";
+    if (outcome === "win") {
+      act3 = `そして訪れる決着の瞬間——！${pLabel}の「${playerText}」が最後の閃きとともに炸裂し、${aLabel}の「${aiText}」を完全に突破した！光が収まった戦場に立つのは${pLabel}。見事な一撃で勝利を掴み取った！`;
+    } else if (outcome === "lose") {
+      act3 = `そして迎えたクライマックス——！${aLabel}の「${aiText}」が圧倒的な存在感を放ちながら${pLabel}の一撃を打ち破る！衝撃の余波が静まった瞬間、軍配は${aLabel}へと上がった。`;
+    } else {
+      act3 = `限界まで高まった両者のエネルギーが同時に弾け、光の渦となって完全に相殺された！息を呑む静寂のあと、残ったのは互いへの敬意のみ。この勝負、完全なる引き分けに終わった！`;
+    }
+
+    return [
+      { phase: "第1幕・開戦", text: act1 },
+      { phase: "第2幕・激突", text: act2 },
+      { phase: "第3幕・決着", text: act3 },
+    ];
   }
 
   function judgeBattleLocal(playerHand, playerText, fixedAiHand = null, fixedAiText = null, pLabel = "あなた", aLabel = "AI相手") {
@@ -458,6 +558,20 @@
       reason = `${pLabel}の${pHandName}「${playerText}」(${pPower})と、${aLabel}の${aHandName}「${aiText}」(${aPower})が激しく衝突し、エネルギーが完全に相殺された！${conceptCounterMsg || "どちらも一歩も譲らない名勝負！"}`;
     }
 
+    const story = buildLocalBattleStory({
+      playerHand,
+      playerText,
+      aiHand,
+      aiText,
+      pConcepts,
+      aConcepts,
+      jankenState,
+      outcome,
+      pLabel,
+      aLabel,
+      conceptCounterMsg,
+    });
+
     return {
       aiHand,
       aiText,
@@ -466,6 +580,7 @@
       outcome,
       reason,
       highlight,
+      story,
       source: "ローカルAI審判",
     };
   }
@@ -493,14 +608,20 @@
 【あなたのタスク】
 1. 通常のジャンケン相性（グーはチョキに勝ち、チョキはパーに勝ち、パーはグーに勝つ）を基本としつつも、付け加えられた文章の概念・相性・説得力・面白さによって「概念逆転」や「引き分け」も柔軟に判定してください。
 2. outcomeは「${pLabel}」から見た勝敗 ("win" | "lose" | "draw") としてください。
-3. 以下のJSONスキーマに厳密に従って出力してください。
+3. 両者の手と文章の設定を活かして、開戦から激突、勝敗の決着までのドラマチックな3幕構成のバトルストーリー (story) を作成してください。
+4. 以下のJSONスキーマに厳密に従って出力してください。
 
 {
   "outcome": "win" | "lose" | "draw",
   "playerPower": 1〜100の整数,
   "aiPower": 1〜100の整数,
   "highlight": "短い見出し（例：🔥 概念逆転勝利！ / ⚡ 完全相性勝ち！）",
-  "reason": "なぜその勝敗になったかの楽しくて納得感のある判定コメント（日本語・80〜160文字程度）"
+  "reason": "なぜその勝敗になったかの楽しくて納得感のある判定コメント（日本語・80〜140文字程度）",
+  "story": [
+    { "phase": "第1幕・開戦", "text": "両者が手と文章（技・概念）を放つ導入シーン（60〜110文字程度）" },
+    { "phase": "第2幕・激突", "text": "両者の概念や相性がぶつかり合い戦況が動くシーン（60〜110文字程度）" },
+    { "phase": "第3幕・決着", "text": "勝敗が決まるクライマックスのシーン（60〜110文字程度）" }
+  ]
 }
 `.trim()
       : `
@@ -514,7 +635,8 @@
 【あなたのタスク】
 1. AI対戦相手の手 ("rock", "scissors", "paper" のいずれか) と、中二病・ユーモア・SF・ファンタジー等の面白い日本語の文章 (aiText, 20〜60文字程度) を1つ作成してください。
 2. 通常のジャンケン相性（グーはチョキに勝ち、チョキはパーに勝ち、パーはグーに勝つ）を基本としつつも、付け加えられた文章の概念・相性・説得力・面白さによって「概念逆転」や「引き分け」も柔軟に判定してください。
-3. 以下のJSONスキーマに厳密に従って出力してください。
+3. 両者の手と文章の設定を活かして、開戦から激突、勝敗の決着までのドラマチックな3幕構成のバトルストーリー (story) を作成してください。
+4. 以下のJSONスキーマに厳密に従って出力してください。
 
 {
   "aiHand": "rock" | "scissors" | "paper",
@@ -523,7 +645,12 @@
   "playerPower": 1〜100の整数,
   "aiPower": 1〜100の整数,
   "highlight": "短い見出し（例：🔥 概念逆転勝利！ / ⚡ 完全相性勝ち！）",
-  "reason": "なぜその勝敗になったかの楽しくて納得感のある判定コメント（日本語・80〜160文字程度）"
+  "reason": "なぜその勝敗になったかの楽しくて納得感のある判定コメント（日本語・80〜140文字程度）",
+  "story": [
+    { "phase": "第1幕・開戦", "text": "両者が手と文章（技・概念）を放つ導入シーン（60〜110文字程度）" },
+    { "phase": "第2幕・激突", "text": "両者の概念や相性がぶつかり合い戦況が動くシーン（60〜110文字程度）" },
+    { "phase": "第3幕・決着", "text": "勝敗が決まるクライマックスのシーン（60〜110文字程度）" }
+  ]
 }
 `.trim();
 
@@ -553,15 +680,42 @@
     const parsed = JSON.parse(rawText);
     const validHand = isPvp ? fixedAiHand : (HAND_KEYS.includes(parsed.aiHand) ? parsed.aiHand : "rock");
     const validOutcome = ["win", "lose", "draw"].includes(parsed.outcome) ? parsed.outcome : "draw";
+    const resolvedAiText = isPvp ? fixedAiText : String(parsed.aiText || AI_OPPONENT_SENTENCES[validHand][0]);
+
+    let normalizedStory = [];
+    if (Array.isArray(parsed.story) && parsed.story.length > 0) {
+      normalizedStory = parsed.story
+        .filter((s) => s && typeof s.text === "string" && s.text.trim())
+        .map((s, idx) => ({
+          phase: String(s.phase || `第${idx + 1}幕`),
+          text: String(s.text).trim(),
+        }));
+    }
+    if (normalizedStory.length === 0) {
+      normalizedStory = buildLocalBattleStory({
+        playerHand,
+        playerText,
+        aiHand: validHand,
+        aiText: resolvedAiText,
+        pConcepts: analyzeConcepts(playerText),
+        aConcepts: analyzeConcepts(resolvedAiText),
+        jankenState: HANDS[playerHand].beats === validHand ? "advantage" : HANDS[validHand].beats === playerHand ? "disadvantage" : "draw",
+        outcome: validOutcome,
+        pLabel,
+        aLabel,
+        conceptCounterMsg: "",
+      });
+    }
 
     return {
       aiHand: validHand,
-      aiText: isPvp ? fixedAiText : String(parsed.aiText || AI_OPPONENT_SENTENCES[validHand][0]),
+      aiText: resolvedAiText,
       outcome: validOutcome,
       playerPower: Math.min(100, Math.max(10, Number(parsed.playerPower) || 70)),
       aiPower: Math.min(100, Math.max(10, Number(parsed.aiPower) || 70)),
       highlight: String(parsed.highlight || "⚖️ Gemini AI ジャッジ"),
       reason: String(parsed.reason || "両者の概念が激しくぶつかり合った！"),
+      story: normalizedStory,
       source: `Gemini (${model})`,
     };
   }
@@ -635,6 +789,7 @@
       aiHand: result.aiHand,
       aiText: result.aiText,
       reason: result.reason,
+      story: Array.isArray(result.story) ? result.story : [],
       source: result.source,
       time: timeStr,
     });
@@ -678,6 +833,27 @@
       resPlayerPowerBar.style.width = `${result.playerPower}%`;
       resAiPowerBar.style.width = `${result.aiPower}%`;
     });
+
+    // Render Battle Story
+    const storyList = Array.isArray(result.story) ? result.story : [];
+    if (storyList.length > 0) {
+      storyBox.classList.remove("hidden");
+      storyTimeline.innerHTML = storyList
+        .map((step, idx) => {
+          const isClimax = idx === storyList.length - 1;
+          const delayMs = idx * 220;
+          return `
+            <div class="story-step${isClimax ? " phase-climax" : ""}" style="animation-delay: ${delayMs}ms">
+              <span class="story-step-phase">${escapeHtml(step.phase || `第${idx + 1}幕`)}</span>
+              <p class="story-step-text">${escapeHtml(step.text)}</p>
+            </div>
+          `;
+        })
+        .join("");
+    } else {
+      storyBox.classList.add("hidden");
+      storyTimeline.innerHTML = "";
+    }
 
     judgeSourceTag.textContent = result.source;
     judgeReason.textContent = result.reason;
@@ -806,6 +982,7 @@
           outcome: guestOutcome,
           reason: r.reason,
           highlight: r.highlight,
+          story: Array.isArray(r.story) ? r.story : [],
           source: r.source,
         };
         applyBattleResult(data.guestMove.hand, data.guestMove.text, guestResult, oppName);
